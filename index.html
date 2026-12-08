@@ -135,9 +135,10 @@ html,body{height:100%;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Sego
 
 /* ── BOTTOM NAV ── */
 .bottom-nav{display:none;position:fixed;bottom:0;left:0;right:0;height:var(--bottom-nav-h);background:var(--sidebar-bg);z-index:500;flex-direction:row;box-shadow:0 -1px 0 rgba(255,255,255,0.06)}
-.bn-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;color:rgba(255,255,255,0.35);transition:all .2s;padding:8px 0;border:none;background:none;font-family:inherit;-webkit-tap-highlight-color:transparent}
+.bn-item{flex:1;height:100%;box-shadow:none;border-radius:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;color:rgba(255,255,255,0.35);transition:all .2s;padding:8px 0;border:none;background:none;font-family:inherit;-webkit-tap-highlight-color:transparent}
 .bn-item.active{color:var(--accent)}
-.bn-item svg{width:22px;height:22px}
+.bn-item svg{width:22px;height:22px;flex-shrink:0}
+.bn-item:hover,.bn-item:focus{background:none;border-color:transparent;outline:none}
 .bn-item span{font-size:9px;letter-spacing:.04em;font-weight:600}
 
 /* ── LOGIN ── */
