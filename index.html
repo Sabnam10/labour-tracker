@@ -4,6 +4,53 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Labour Tracker — Adita Construction</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f172a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Labour Tracker">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<script>
+/* PWA: service worker + install prompt (classic script, runs independently of the app module) */
+(function () {
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function (e) { console.warn('SW register failed', e); });
+    });
+  }
+  var deferred = null, dismissed = false;
+  try { dismissed = localStorage.getItem('adita_install_dismissed') === '1'; } catch (e) {}
+  var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  function hide() { var b = document.getElementById('install-banner'); if (b) b.style.display = 'none'; }
+  function show(text, withBtn) {
+    if (standalone || dismissed) return;
+    var b = document.getElementById('install-banner'); if (!b) return;
+    document.getElementById('install-text').textContent = text;
+    document.getElementById('install-go').style.display = withBtn ? 'inline-flex' : 'none';
+    b.style.display = 'flex';
+  }
+  function refresh() {
+    if (deferred) show('Install Labour Tracker as an app on this device.', true);
+    else if (isIOS) show('To install: tap the Share button, then "Add to Home Screen".', false);
+  }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; refresh(); });
+  window.addEventListener('appinstalled', function () { deferred = null; hide(); });
+  document.addEventListener('DOMContentLoaded', refresh);
+  window.installApp = function () {
+    if (!deferred) return;
+    deferred.prompt();
+    deferred.userChoice.then(function () { deferred = null; hide(); });
+  };
+  window.dismissInstall = function () {
+    try { localStorage.setItem('adita_install_dismissed', '1'); } catch (e) {}
+    dismissed = true; hide();
+  };
+})();
+</script>
+
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
@@ -387,6 +434,7 @@ tbody tr:hover{background:#f8fafc}
   .print-header{display:block!important}
 }
 .print-header{display:none;margin-bottom:16px}
+@media print{#install-banner{display:none!important}}
 .print-header h2{font-size:18px;font-weight:700}
 .print-header p{font-size:12px;color:#666}
 
@@ -541,6 +589,12 @@ tbody tr:hover{background:#f8fafc}
 
       <!-- DASHBOARD -->
       <div id="pg-dashboard" class="page active">
+        <div id="install-banner" style="display:none;align-items:center;gap:10px;background:var(--accent-light);border:1.5px solid rgba(249,115,22,0.25);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:14px;font-size:12px;flex-wrap:wrap">
+          <span style="font-size:18px">📲</span>
+          <span id="install-text" style="flex:1;min-width:160px;font-weight:500;color:var(--text-2)"></span>
+          <button id="install-go" class="btn-accent" onclick="installApp()" style="height:30px;font-size:11px">Install</button>
+          <button onclick="dismissInstall()" style="height:30px;font-size:11px">Not now</button>
+        </div>
         <div class="filter-row"><span class="lbl">Month:</span><input type="month" id="dash-month" style="width:160px;max-width:100%"></div>
 
         <!-- TODAY PANEL — only shows for current month -->
@@ -598,6 +652,7 @@ tbody tr:hover{background:#f8fafc}
           <div class="tbl-hd" style="background:var(--white);border:1px solid var(--border);border-radius:4px 4px 0 0" id="d-breakdown-hd-m">WORKER BREAKDOWN</div>
           <div id="dash-table-mobile"></div>
         </div>
+        <div id="away-pending"></div>
       </div>
 
       <!-- ATTENDANCE -->
@@ -929,7 +984,7 @@ function refreshCurrentPage() {
 function buildActions(page) {
   const ta = document.getElementById('topbar-actions');
   if (page==='attendance') {
-    ta.innerHTML=`<button onclick="copyYesterday()" title="Copy yesterday's attendance"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> <span class="btn-label">Copy Yesterday</span></button><button onclick="openBulkMark()">${bulkIco()} <span class="btn-label">Bulk Mark</span> <span id="bulk-cnt" style="background:rgba(249,115,22,0.15);color:var(--accent);padding:1px 8px;border-radius:20px;font-size:10px;margin-left:2px;font-weight:700">${D.workers.length}</span></button><button class="btn-accent" onclick="openMarkModal()">${plusIco()} <span class="btn-label">Mark</span></button>`;
+    ta.innerHTML=`<button onclick="copyYesterday()" title="Copy yesterday's attendance"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> <span class="btn-label">Copy Yesterday</span></button><button onclick="openBulkMark()">${bulkIco()} <span class="btn-label">Bulk Mark</span> <span id="bulk-cnt" style="background:rgba(249,115,22,0.15);color:var(--accent);padding:1px 8px;border-radius:20px;font-size:10px;margin-left:2px;font-weight:700">${D.workers.filter(w => w.active !== false).length}</span></button><button class="btn-accent" onclick="openMarkModal()">${plusIco()} <span class="btn-label">Mark</span></button>`;
   } else if (page==='advances') {
     ta.innerHTML=`<button onclick="openBulkAdv()">${bulkIco()} <span class="btn-label">Bulk</span></button><button class="btn-accent" onclick="openAdvModal()">${plusIco()} <span class="btn-label">Record</span></button>`;
   } else if (page==='settlements') {
@@ -1096,6 +1151,41 @@ function setSort(s) {
   renderDashboard();
 }
 
+
+/* ── AWAY WORKERS WITH PAYMENT PENDING (grey section on dashboard) ── */
+function renderAwayPending(m) {
+  const el = document.getElementById('away-pending');
+  if (!el) return;
+  const rows = [];
+  D.workers.filter(w => w.active === false).forEach(w => {
+    try {
+      const c = calcWorker(w, m);
+      const rem = getRemainingAmt(w.id, m, c.net);
+      if (c.net > 0 && rem > 0) rows.push({ w, c, rem });
+    } catch (e) { console.error('away calc error', w.name, e); }
+  });
+  if (!rows.length) { el.innerHTML = ''; return; }
+  rows.sort((a, b) => b.rem - a.rem);
+  const total = rows.reduce((s, r) => s + r.rem, 0);
+  el.innerHTML = `
+    <div style="margin-top:18px;background:var(--bg);border:1.5px dashed var(--border-strong);border-radius:var(--radius);padding:14px 16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px">
+        <span style="font-size:11px;font-weight:700;letter-spacing:.07em;color:var(--muted);text-transform:uppercase">Away workers · payment pending (${rows.length})</span>
+        <span style="font-size:13px;font-weight:700;color:var(--text-2)">${fmt(total)} due</span>
+      </div>
+      ${rows.map(({ w, c, rem }) => `
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;margin-bottom:6px;background:rgba(148,163,184,0.16);border-radius:8px">
+          <div style="flex:1;min-width:150px">
+            <a class="worker-link" style="color:var(--text-2)" onclick="openWorkerProfile('${w.id}')">${w.name}</a>
+            <span style="font-size:10px;font-weight:600;color:var(--muted);background:rgba(148,163,184,0.25);padding:1px 7px;border-radius:20px;margin-left:6px">AWAY</span>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px">Wages ${fmt(c.wages + c.otp + c.fnp)} · Adv ${fmt(c.advs)}${c.carry ? ' · CF ' + (c.carry > 0 ? '+' : '') + fmtS(c.carry) : ''}</div>
+          </div>
+          <span style="font-weight:700;color:var(--text-2)">${fmt(rem)} due</span>
+          <button class="btn-accent" style="height:28px;font-size:11px" onclick="togglePaid('${w.id}','${m}',${c.net})">Record payment</button>
+        </div>`).join('')}
+    </div>`;
+}
+
 function renderDashboard() {
   const m = document.getElementById('dash-month')?.value || thisMonth();
   document.getElementById('page-sub').textContent = mlabel(m).toUpperCase() + ' SUMMARY';
@@ -1105,6 +1195,7 @@ function renderDashboard() {
   const isCurrentMonth = m === thisMonth();
   const todayStr = today();
   console.log('[Dashboard] month=', m, 'workers=', activeWorkers.length, 'att=', D.attendance.length, 'adv=', D.advances.length);
+  renderAwayPending(m);
 
   // ── TODAY PANEL ──
   // Don't re-render quick mark panel if user is actively marking
@@ -1316,7 +1407,7 @@ function renderAttendance() {
   const label = 'RECORDS ('+recs.length+')';
   document.getElementById('att-hd-d').textContent = label;
   document.getElementById('att-hd-m').textContent = label;
-  const bc = document.getElementById('bulk-cnt'); if(bc) bc.textContent = D.workers.length;
+  const bc = document.getElementById('bulk-cnt'); if(bc) bc.textContent = D.workers.filter(w => w.active !== false).length;
   if (!recs.length) {
     const emp = `<div class="empty">No records for this date. <a onclick="openBulkMark()">Use Bulk Mark</a>.</div>`;
     document.getElementById('att-body-desktop').innerHTML = emp;
@@ -1600,7 +1691,7 @@ window.saveAdv = async (editId) => {
 window.openBulkAdv = () => {
   if (!D.workers.length) { alert('Add workers first.'); return; }
   const d = today();
-  const rows = D.workers.map(w => `
+  const rows = D.workers.filter(w => w.active !== false).map(w => `
     <div class="bulk-adv-row">
       <span class="bulk-adv-name">${w.name}</span>
       <input type="text" class="reason-inp" data-wid="${w.id}" placeholder="Reason">
