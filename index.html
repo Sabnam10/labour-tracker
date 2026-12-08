@@ -13,40 +13,56 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <script>
-/* PWA: service worker + install prompt (classic script, runs independently of the app module) */
+/* PWA: service worker + install option (classic script, runs independently of the app module) */
 (function () {
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('./sw.js').catch(function (e) { console.warn('SW register failed', e); });
     });
   }
-  var deferred = null, dismissed = false;
-  try { dismissed = localStorage.getItem('adita_install_dismissed') === '1'; } catch (e) {}
+  var deferred = null;
   var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  function hide() { var b = document.getElementById('install-banner'); if (b) b.style.display = 'none'; }
-  function show(text, withBtn) {
-    if (standalone || dismissed) return;
-    var b = document.getElementById('install-banner'); if (!b) return;
-    document.getElementById('install-text').textContent = text;
-    document.getElementById('install-go').style.display = withBtn ? 'inline-flex' : 'none';
-    b.style.display = 'flex';
+
+  function setNav() {
+    var show = standalone ? 'none' : 'flex';
+    ['install-nav-side', 'install-nav-bottom'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.style.display = show;
+    });
   }
-  function refresh() {
-    if (deferred) show('Install Labour Tracker as an app on this device.', true);
-    else if (isIOS) show('To install: tap the Share button, then "Add to Home Screen".', false);
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; setNav(); });
+  window.addEventListener('appinstalled', function () { deferred = null; standalone = true; setNav(); });
+  document.addEventListener('DOMContentLoaded', setNav);
+
+  function showHelp() {
+    var old = document.getElementById('install-help'); if (old) old.remove();
+    var title = isIOS ? 'Install on iPhone / iPad' : 'Install this app';
+    var body = isIOS
+      ? 'Open this page in Safari, tap the Share button, then choose "Add to Home Screen".'
+      : 'In Chrome or Edge, open the browser menu and choose "Install app" (on Android: "Add to Home screen"). If it is already installed, open it from your Start menu or home screen.';
+    var o = document.createElement('div');
+    o.id = 'install-help';
+    o.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,.55);z-index:5000;display:flex;align-items:center;justify-content:center;padding:20px';
+    o.innerHTML = '<div style="background:#fff;color:#0f172a;border-radius:14px;max-width:360px;width:100%;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.3)">' +
+      '<div class="ih-t" style="font-weight:700;font-size:15px;margin-bottom:8px"></div>' +
+      '<div class="ih-b" style="font-size:13px;line-height:1.5;color:#334155;margin-bottom:16px"></div>' +
+      '<button class="ih-ok" style="height:34px;padding:0 18px;border:none;border-radius:8px;background:#f97316;color:#fff;font-weight:700;font-size:12px;cursor:pointer">Got it</button></div>';
+    o.querySelector('.ih-t').textContent = title;
+    o.querySelector('.ih-b').textContent = body;
+    o.querySelector('.ih-ok').onclick = function () { o.remove(); };
+    o.onclick = function (e) { if (e.target === o) o.remove(); };
+    document.body.appendChild(o);
   }
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; refresh(); });
-  window.addEventListener('appinstalled', function () { deferred = null; hide(); });
-  document.addEventListener('DOMContentLoaded', refresh);
+
   window.installApp = function () {
-    if (!deferred) return;
-    deferred.prompt();
-    deferred.userChoice.then(function () { deferred = null; hide(); });
-  };
-  window.dismissInstall = function () {
-    try { localStorage.setItem('adita_install_dismissed', '1'); } catch (e) {}
-    dismissed = true; hide();
+    if (deferred) {
+      var p = deferred; deferred = null;
+      p.prompt();
+      p.userChoice.then(function (r) { if (r && r.outcome === 'accepted') { standalone = true; setNav(); } });
+      return;
+    }
+    showHelp();
   };
 })();
 </script>
@@ -434,7 +450,6 @@ tbody tr:hover{background:#f8fafc}
   .print-header{display:block!important}
 }
 .print-header{display:none;margin-bottom:16px}
-@media print{#install-banner{display:none!important}}
 .print-header h2{font-size:18px;font-weight:700}
 .print-header p{font-size:12px;color:#666}
 
@@ -560,6 +575,12 @@ tbody tr:hover{background:#f8fafc}
         <span>Print</span>
       </button>
     </div>
+    <div style="padding:0 14px 8px">
+      <button id="install-nav-side" onclick="installApp()" title="Install as an app" style="display:none;width:100%;height:32px;background:rgba(249,115,22,0.15);border:1px solid rgba(249,115,22,0.35);border-radius:6px;color:#fdba74;font-size:11px;font-weight:600;cursor:pointer;align-items:center;justify-content:center;gap:6px;box-shadow:none">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>Install app</span>
+      </button>
+    </div>
     <div class="sb-user">
       <div class="sb-avatar" id="sb-avatar">?</div>
       <div class="sb-user-info">
@@ -589,12 +610,6 @@ tbody tr:hover{background:#f8fafc}
 
       <!-- DASHBOARD -->
       <div id="pg-dashboard" class="page active">
-        <div id="install-banner" style="display:none;align-items:center;gap:10px;background:var(--accent-light);border:1.5px solid rgba(249,115,22,0.25);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:14px;font-size:12px;flex-wrap:wrap">
-          <span style="font-size:18px">📲</span>
-          <span id="install-text" style="flex:1;min-width:160px;font-weight:500;color:var(--text-2)"></span>
-          <button id="install-go" class="btn-accent" onclick="installApp()" style="height:30px;font-size:11px">Install</button>
-          <button onclick="dismissInstall()" style="height:30px;font-size:11px">Not now</button>
-        </div>
         <div class="filter-row"><span class="lbl">Month:</span><input type="month" id="dash-month" style="width:160px;max-width:100%"></div>
 
         <!-- TODAY PANEL — only shows for current month -->
@@ -731,6 +746,10 @@ tbody tr:hover{background:#f8fafc}
   <button class="bn-item" onclick="nav('labourers')" data-page="labourers">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
     <span>Workers</span>
+  </button>
+  <button class="bn-item" id="install-nav-bottom" onclick="installApp()" style="display:none">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    <span>Install</span>
   </button>
 </nav>
 
